@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Flow</title>
+<meta name="description" content="A minimal note pad.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:"Courier Prime";src:url(fonts/courier-prime-latin-400-normal.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Courier Prime";src:url(fonts/courier-prime-latin-700-normal.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Courier Prime";src:url(fonts/courier-prime-latin-400-italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Courier Prime";src:url(fonts/courier-prime-latin-700-italic.woff2) format("woff2");font-weight:700;font-style:italic;font-display:swap}
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#141518;--soft:#9a9ea6;--line:#ececee}
+@media (prefers-color-scheme:dark){:root{--bg:#111214;--ink:#ecedf0;--soft:#6c7079;--line:#24262a}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:18px/1.6 "Courier Prime","Courier New",Courier,monospace;display:flex;flex-direction:column;overflow:hidden;height:100dvh}
+header{flex:none;display:flex;align-items:center;gap:2px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(10px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);position:relative;z-index:2;background:var(--bg)}
+.logo{font-weight:700;font-size:26px;line-height:1;margin-right:auto;padding-right:8px}
+header button{width:40px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:18px "Courier Prime","Courier New",monospace;cursor:pointer;display:grid;place-items:center;flex:none;-webkit-tap-highlight-color:transparent}
+header button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+header button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+header svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#shareBtn{width:auto;padding:0 12px;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;gap:6px;display:flex;align-items:center}
+#shareBtn svg{width:16px;height:16px}
+#ed{flex:1;overflow-y:auto;outline:none;overscroll-behavior:contain;padding:22px max(6vw,20px,env(safe-area-inset-right,0px)) calc(40vh + env(safe-area-inset-bottom,0px)) max(6vw,20px,env(safe-area-inset-left,0px));caret-color:var(--ink);overflow-wrap:anywhere}
+#ed>*{max-width:720px}
+#ed:empty::before{content:'Type…';color:var(--soft)}
+#ed ul{padding-left:1.3em;margin:.3em 0}
+#ed hr{border:0;border-top:1.5px solid var(--soft);margin:1.2em 0;opacity:.6}
+#ed p,#ed div{margin:0}
+#menu{position:absolute;top:100%;right:max(10px,env(safe-area-inset-right,0px));margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.35);padding:6px;display:grid;min-width:210px}
+#menu button,#menu label{display:flex;align-items:center;width:100%;height:auto;min-height:46px;padding:0 14px;border-radius:10px;justify-content:flex-start;font-size:16px;cursor:pointer;color:var(--ink)}
+#menu small{display:block;padding:6px 14px 8px;color:var(--soft);font-size:12px;line-height:1.4;max-width:240px}
+#menu input{display:none}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:3}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">Flow</span>
+  <div style="display:flex;gap:2px" role="toolbar" aria-label="Formatting" id="tools">
+    <button type="button" data-c="bold" aria-label="Bold" aria-pressed="false"><b>B</b></button>
+    <button type="button" data-c="italic" aria-label="Italic" aria-pressed="false"><i>I</i></button>
+    <button type="button" data-c="underline" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+    <button type="button" data-c="insertUnorderedList" aria-label="Bullet list" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="7" r="1.2"/><circle cx="5" cy="17" r="1.2"/><path d="M10 7h10M10 17h10"/></svg></button>
+    <button type="button" data-c="hr" aria-label="Divider"><svg viewBox="0 0 24 24"><path d="M3 12h18"/></svg></button>
+  </div>
+  <button type="button" id="shareBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>Share</button>
+  <button type="button" id="more" aria-label="More" aria-haspopup="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+  <div id="menu" hidden>
+    <button type="button" id="backup">Download backup</button>
+    <label>Restore from backup<input type="file" id="restore" accept=".html,.htm,.txt,text/html,text/plain"></label>
+    <small>Notes are saved only on this phone. Download a backup now and then to keep them safe.</small>
+  </div>
+</header>
+<div id="ed" contenteditable="true" spellcheck="true" aria-label="Note"></div>
+<div id="toast" hidden aria-live="polite"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const ed=$('#ed'),toast=$('#toast');
+let tt;const say=m=>{toast.textContent=m;toast.hidden=false;clearTimeout(tt);tt=setTimeout(()=>toast.hidden=true,2600)};
+const OK=new Set(['B','STRONG','I','EM','U','UL','OL','LI','HR','DIV','P','BR','SPAN']);
+function clean(html){
+  const d=new DOMParser().parseFromString('<body>'+(html||'')+'</body>','text/html').body;
+  (function walk(n){[...n.childNodes].forEach(c=>{if(c.nodeType===1){if(!OK.has(c.tagName)){c.replaceWith(...c.childNodes);return}[...c.attributes].forEach(a=>c.removeAttribute(a.name));walk(c)}else if(c.nodeType!==3)c.remove()})})(d);
+  return d.innerHTML;
+}
+const KEY='flow_note';
+const load=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return''}};
+let saveT;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,ed.innerHTML)}catch(e){say('Couldn\'t save. Phone storage may be full.')}},250)}
+const flush=()=>{clearTimeout(saveT);try{localStorage.setItem(KEY,ed.innerHTML)}catch(e){}};
+ed.innerHTML=clean(load());
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+try{document.execCommand('defaultParagraphSeparator',false,'div')}catch(e){}
+function focusEnd(){ed.focus();const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+focusEnd();
+
+ed.addEventListener('input',save);
+ed.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'))});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+window.addEventListener('pagehide',flush);
+
+/* keep the typing line visible above the keyboard */
+function keepCaret(){
+  const s=getSelection();if(!s.rangeCount||document.activeElement!==ed)return;
+  const r=s.getRangeAt(0).cloneRange();r.collapse(false);let rc=r.getClientRects()[0];
+  if(!rc){let n=r.endContainer;if(n.nodeType===3)n=n.parentNode;if(n&&n!==ed&&n.getBoundingClientRect)rc=n.getBoundingClientRect()}
+  if(!rc)return;const vh=window.visualViewport?visualViewport.height:innerHeight;const limit=vh-24;
+  if(rc.bottom>limit)ed.scrollTop+=rc.bottom-limit;
+}
+ed.addEventListener('input',()=>requestAnimationFrame(keepCaret));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{window.scrollTo(0,0);keepCaret()});
+
+/* formatting */
+const hdr=document.querySelector('header');
+hdr.addEventListener('mousedown',e=>{if(!e.target.closest('#menu'))e.preventDefault()});
+$('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(document.activeElement!==ed)ed.focus();
+  if(b.dataset.c==='hr')document.execCommand('insertHTML',false,'<hr><div><br></div>');
+  else document.execCommand(b.dataset.c,false,null);
+  sync();save();requestAnimationFrame(keepCaret)});
+function sync(){document.querySelectorAll('#tools button[aria-pressed]').forEach(b=>{let on=false;try{on=document.queryCommandState(b.dataset.c)}catch(e){}b.setAttribute('aria-pressed',on)})}
+
+/* share selected text */
+let picked='';
+function selText(){const s=getSelection();if(!s.rangeCount||s.isCollapsed)return'';const r=s.getRangeAt(0);if(!ed.contains(r.commonAncestorContainer))return'';return s.toString().trim()}
+document.addEventListener('selectionchange',()=>{sync();const t=selText();if(t){picked=t;$('#shareBtn').hidden=false}else $('#shareBtn').hidden=true});
+$('#shareBtn').addEventListener('click',async()=>{
+  if(!picked)return;
+  if(navigator.share){try{await navigator.share({text:picked});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(picked);say('Copied. Paste it anywhere.')}catch(e){say('Couldn\'t share from here')}
+});
+
+/* menu: backup and restore */
+const menu=$('#menu');
+$('#more').addEventListener('click',()=>{menu.hidden=!menu.hidden});
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!e.target.closest('#menu,#more'))menu.hidden=true});
+$('#backup').addEventListener('click',()=>{
+  flush();
+  const d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const doc='<!doctype html><meta charset="utf-8"><title>Flow backup '+stamp+'</title><body style="font:16px/1.6 \'Courier New\',monospace;max-width:720px;margin:24px auto;padding:0 16px">'+ed.innerHTML+'</body>';
+  const url=URL.createObjectURL(new Blob([doc],{type:'text/html'}));
+  const a=document.createElement('a');a.href=url;a.download='Flow backup '+stamp+'.html';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);menu.hidden=true;say('Backup saved to Downloads');
+});
+$('#restore').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const text=await f.text();let html;
+  if(/<body|<div|<br|<b>|<ul/i.test(text)){const b=new DOMParser().parseFromString(text,'text/html').body;html=b.innerHTML}
+  else html=text.split(/\r?\n/).map(l=>'<div>'+(l?l.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])):'<br>')+'</div>').join('');
+  const keep=ed.innerHTML.trim()?ed.innerHTML+'<hr>':'';
+  ed.innerHTML=clean(keep+html);flush();menu.hidden=true;focusEnd();say('Backup restored');
+});
+
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
